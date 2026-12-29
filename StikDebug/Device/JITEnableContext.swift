@@ -954,11 +954,18 @@ final class JITEnableContext {
                 if let ffiError {
                     throw error(from: ffiError, fallback: "Failed to launch app")
                 }
-
                 guard let targetPID = Int32(exactly: pid), targetPID > 0 else {
                     throw makeError("The device did not return a valid process ID.")
                 }
-                return targetPID
+                // Disable Jetsam memory limits for the launched process via DVT.
+                // This requires no private entitlement on the target app.
+                if let limitError = process_control_disable_memory_limit(processControl, pid) {
+                    idevice_error_free(limitError)
+                    emitLog("Disable Jetsam memory limit failed for PID \(pid)", logger: logger)
+                } else {
+                    emitLog("Disabled Jetsam memory limit for PID \(pid)", logger: logger)
+                }
+                return targetPID                
             }
         }
     }
